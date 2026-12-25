@@ -1,5 +1,5 @@
 import { Controller, Get, Logger, ServiceUnavailableException } from '@nestjs/common';
-import { PrismaService } from '../../lib/prisma/prisma.service.js';
+import { PrismaService } from '../../shared/database/prisma.service.js';
 
 @Controller('health')
 export class HealthController {

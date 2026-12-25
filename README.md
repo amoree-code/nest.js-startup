@@ -8,13 +8,13 @@ NestJS 12 · Prisma 7 + PostgreSQL · Zod · TypeScript (strict, ES modules) · 
 
 ## Philosophy
 
-1. **The business logic does not know its tools.** Use cases depend on a repository they describe themselves; Prisma is one
-   implementation of it. Changing the storage is a new class in `infrastructure/` and one line in the module.
+1. **SOLID, without ceremony.** A feature is one flat folder, and each file has one job. The service depends on a repository contract, not on Prisma,
+   so changing the storage is one new class and one line in the module.
 2. **One schema per shape.** Zod checks the environment and every request, gives the types, and writes the API docs. Nothing is declared twice.
 3. **A feature owns its code.** It lives in one folder of `src/modules/`. Code moves to `shared/` only when two real features need it.
 4. **Add what you need, when you need it.** [AGENTS.md](AGENTS.md) says where auth, roles, queues and the rest go.
 5. **Closed by default.** No origin may call from a browser until it is listed, the API docs exist only in development, and a missing variable stops the start.
-6. **Verified, not assumed.** CI checks the types and the lint, starts the app on a real database, and proves the example can be removed.
+6. **Verified, not assumed.** CI checks the types and the lint, and starts the app on a real database.
 
 ## Quick start
 
@@ -40,7 +40,6 @@ The API answers on `http://localhost:3000/api`, its docs on `http://localhost:30
 | `pnpm db:check`                          | fail when the database and the schema differ                         |
 | `pnpm db:studio`                         | browse the data                                                      |
 | `pnpm ci`                                | types, lint and build, in order                                      |
-| `pnpm template:remove example`           | delete the example feature, its table and its migration              |
 | `pnpm changeset`                         | record a change (required on every pull request)                     |
 
 | Variable       | Meaning                                                                                            |
@@ -54,9 +53,9 @@ The API answers on `http://localhost:3000/api`, its docs on `http://localhost:30
 
 ```mermaid
 flowchart LR
-  C[http/<br/>controller + zod schemas] --> U[application/<br/>use case]
-  U --> R[domain/<br/>repository contract]
-  P[infrastructure/<br/>Prisma repository] -.->|implements| R
+  C[example.controller.ts<br/>HTTP, zod shapes] --> S[example.service.ts<br/>the rules]
+  S --> R[example.repository.ts<br/>the contract]
+  P[example.prisma.repository.ts<br/>the queries] -.->|implements| R
   P --> D[(PostgreSQL)]
 ```
 
@@ -80,7 +79,8 @@ An error is always `{ statusCode, message, error }` (an unexpected one has no `e
 1. Create the repository, then its `development` branch: all work starts there.
 2. Rename `name` in `package.json`, set `version` to `0.1.0`, and reset `CHANGELOG.md`.
 3. Build the first feature by copying the shape of `src/modules/example/`, and add its module to `src/app.module.ts`.
-4. Before the first migration of your own, commit and run `pnpm template:remove example`.
+4. Remove the example: delete `src/modules/example/`, its import and name in `src/app.module.ts`, and `Example` and `ExampleStatus` in `prisma/schema.prisma`.
+   In a project with no migration of its own yet, delete `prisma/migrations/20261225220734_init/` too; otherwise `pnpm db:migrate` writes the one that drops the table.
 
 ## Changes and releases
 
@@ -99,7 +99,6 @@ flowchart LR
 | --------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
 | `ci.yml`              | every pull request, pushes to `development` and `main` | types, lint, build, migrations, a real start; a pull request into `main` must come from `development` |
 | `changeset-check.yml` | every pull request                                     | fails without a changeset                                                                             |
-| `template-remove.yml` | the template repository only                           | the example comes out cleanly                                                                         |
 | `release.yml`         | pushes to `main`                                       | Version Packages, then the tag, the GitHub release and the merge back                                 |
 
 GitHub does not start the checks of the Version Packages pull request by itself: open it and choose **Approve workflows to run**.

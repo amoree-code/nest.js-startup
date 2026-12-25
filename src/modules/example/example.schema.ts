@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { baseQuery, paginated } from '../../../shared/pagination/pagination.js';
-import { EXAMPLE_STATUSES, type Example } from '../domain/example.js';
+import { baseQuery, paginated } from '../../shared/http/pagination.js';
+import { EXAMPLE_STATUSES, type Example } from './example.repository.js';
 
 export const exampleId = z.uuid();
 

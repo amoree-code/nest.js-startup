@@ -1,5 +1,14 @@
-import type { PageRequest, Paginated } from '../../../shared/pagination/pagination.js';
-import type { Example, ExampleStatus } from './example.js';
+import type { PageRequest, Paginated } from '../../shared/http/pagination.js';
+
+export const EXAMPLE_STATUSES = ['ACTIVE', 'ARCHIVED'] as const;
+export type ExampleStatus = (typeof EXAMPLE_STATUSES)[number];
+
+export interface Example {
+  id: string;
+  name: string;
+  status: ExampleStatus;
+  createdAt: Date;
+}
 
 export interface ExampleFilter extends PageRequest {
   name?: string | undefined;

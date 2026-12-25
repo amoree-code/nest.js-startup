@@ -46,7 +46,6 @@
     "changeset": "changeset",
     "version-packages": "changeset version",
     "ci": "pnpm typecheck && pnpm lint && pnpm build",
-    "template:remove": "node scripts/template-remove.mjs",
     "prepare": "lefthook install || true"
   },
   "devDependencies": {

@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '../../../generated/prisma/client.js';
-import { PrismaService } from '../../../lib/prisma/prisma.service.js';
-import { type Paginated, pageOf } from '../../../shared/pagination/pagination.js';
-import type { Example } from '../domain/example.js';
-import { type ExampleFilter, ExampleRepository } from '../domain/example.repository.js';
+import type { Prisma } from '../../generated/prisma/client.js';
+import { PrismaService } from '../../shared/database/prisma.service.js';
+import { type Paginated, pageOf } from '../../shared/http/pagination.js';
+import { type Example, type ExampleFilter, ExampleRepository } from './example.repository.js';
 
 @Injectable()
 export class PrismaExampleRepository extends ExampleRepository {

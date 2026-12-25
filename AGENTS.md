@@ -28,42 +28,42 @@ src/
 ├── app.module.ts                 # lists the modules
 ├── env.ts                        # env variables and their defaults (zod-validated)
 ├── generated/                    # the Prisma client: generated, not committed
-├── lib/prisma/                   # PrismaService, the one database client (global)
 ├── shared/                       # app-wide, feature-agnostic
-│   ├── errors/                   # DomainError and its kinds, the filter that maps them to HTTP
-│   └── pagination/               # baseQuery, Paginated<T>, paginated(), pageOf()
+│   ├── database/                 # PrismaService, the one database client (global)
+│   └── http/                     # pagination.ts: baseQuery, Paginated<T>, paginated(), pageOf()
 └── modules/
     ├── health/                   # GET /api/health
-    └── <feature>/                # `example/` is the reference (removable)
-        ├── domain/               # the entity, and the repository as an abstract class
-        ├── application/          # one use case per file: create-example.ts
-        ├── infrastructure/       # prisma-example.repository.ts
-        ├── http/                 # example.controller.ts, example.schema.ts
-        └── example.module.ts     # wires the contract to its implementation
+    └── <feature>/                # `example/` is the reference: one flat folder, one job per file
+        ├── example.controller.ts         # HTTP: the routes
+        ├── example.schema.ts             # HTTP: the zod shapes, toResponse
+        ├── example.service.ts            # the rules
+        ├── example.repository.ts         # the entity, and what the service needs from storage (a contract)
+        ├── example.prisma.repository.ts  # that contract, with Prisma
+        └── example.module.ts             # wires them
 ```
 
-| Need                                         | Place                                                                                                       |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| New feature                                  | `src/modules/<feature>/`, plus its module in `app.module.ts`                                                |
-| New operation                                | a use case in `application/`, a method in the controller                                                    |
-| A query                                      | a method on the feature's repository: contract in `domain/`, code in `infrastructure/`                      |
-| A new table or column                        | `prisma/schema.prisma`, then `pnpm db:migrate`                                                              |
-| A request or response shape                  | that feature's `http/<feature>.schema.ts`                                                                   |
-| A business failure                           | throw a `DomainError` from the use case; a new kind goes in `shared/errors/`, with its status in the filter |
-| An outside service (mail, storage, payments) | a contract in the feature's `domain/`, the client in its `infrastructure/`                                  |
-| An env variable                              | `src/env.ts` and `.env.example`                                                                             |
+| Need                                         | Place                                                                                                                         |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| New feature                                  | `src/modules/<feature>/`, plus its module in `app.module.ts`                                                                  |
+| New operation                                | a method in the service, a route in the controller                                                                            |
+| A query                                      | a method on the feature's repository: the contract in `<feature>.repository.ts`, the code in `<feature>.prisma.repository.ts` |
+| A new table or column                        | `prisma/schema.prisma`, then `pnpm db:migrate`                                                                                |
+| A request or response shape                  | that feature's `<feature>.schema.ts`                                                                                          |
+| A business failure                           | throw Nest's exception from the service: `NotFoundException`, `ConflictException`, `UnprocessableEntityException`             |
+| An outside service (mail, storage, payments) | a contract beside the service, and a class that implements it                                                                 |
+| An env variable                              | `src/env.ts` and `.env.example`                                                                                               |
 
 Forbidden: other top-level folders under `src/`; `utils/`, `common/` or `helpers/` folders; feature code in `shared/`.
 Keep this tree in sync when you add a folder (and tell the user).
 
 ## Architecture rules
 
-- **Imports point inward.** `http/` → `application/` → `domain/` ← `infrastructure/`. `domain/` imports no framework (only shared types), and
-  `application/` imports nothing from Nest but `@Injectable`. Neither knows Prisma, Express or HTTP.
-- **Only `infrastructure/` injects `PrismaService`** (the health check is the one exception). Prisma types never leave it.
+- **SOLID, one job per file.** The controller translates HTTP, the service holds the rules, the repository talks to storage. `controller → service → repository contract ← Prisma repository`.
+- **The service depends on the contract**, never on Prisma, Express or the schemas. From HTTP it knows only Nest's exceptions, which Nest turns into the answer.
+- **Only a `*.prisma.repository.ts` injects `PrismaService`** (the health check is the one exception). Prisma types never leave it.
 - **A contract is an `abstract class`**, not an interface: Nest needs a value to inject by. The module binds it with `{ provide, useClass }`.
-- **One use case, one class, one `execute()`.** It holds the rules. A controller only translates: read the input, call one use case, shape the answer.
-- **Features never import each other's folders.** When one needs another, export a use case from its module.
+- **The folder stays flat.** When a service holds unrelated rules, split it by purpose (`invoice-export.service.ts`), not into layer folders.
+- **Features never import each other's folders.** When one needs another, its module exports the service.
 - **Several writes that must succeed together** are one repository method with `prisma.$transaction`.
 - **Classes that Nest injects are imported as values**, never with `import type`: the type-only form compiles and then fails at start.
 - **Relative imports end in `.js`**: these are ES modules.
@@ -103,14 +103,13 @@ Keep this tree in sync when you add a folder (and tell the user).
 | Sign-in, session   | `modules/auth/`, with a guard registered globally so that a route is closed unless it is marked public |
 | Roles, permissions | one map in `modules/auth/`, read by a guard                                                            |
 | Rate limits        | `@nestjs/throttler` in `app.module.ts`, at the latest together with sign-in                            |
-| WebSocket          | a gateway in the feature's `http/` folder, calling the same use cases                                  |
-| Background jobs    | a contract in the feature's `domain/`, the queue in its `infrastructure/`                              |
+| WebSocket          | a `<feature>.gateway.ts`, calling the same service                                                     |
+| Background jobs    | a contract beside the service, and the queue class that implements it                                  |
 | Hosting            | a `Dockerfile`, and a deploy job in `release.yml`                                                      |
 
 ## Generated or protected files
 
 Never edit by hand: `src/generated/`, `pnpm-lock.yaml`, `CHANGELOG.md` (written by Changesets).
-`scripts/template-remove.mjs` knows the example's module, model and migration: change them together. CI removes the example and builds the rest.
 
 ## Branches, changesets and releases
 
@@ -129,7 +128,6 @@ pnpm typecheck && pnpm lint && pnpm build
 Then start the app on the local database and call what you changed: the normal case, invalid input, and a missing record. Report each result, including what you did **not** run.
 
 **Tests are temporary**, as in the frontend template: write a script or spec to verify a change, run it, and delete it before you commit. A project that wants lasting tests adds them and changes this rule.
-When you touch the example, also run `pnpm template:remove example` in a scratch clone.
 
 ## Working rules
 

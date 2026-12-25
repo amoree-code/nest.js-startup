@@ -1,6 +1,6 @@
 # Every pull request, and every push to the two long-lived branches:
 # feature branch -> development (daily work) -> main (released code).
-# The changeset and template-removal checks have their own files.
+# The changeset check has its own file.
 name: CI
 on:
   push:

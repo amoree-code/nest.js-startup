@@ -1,0 +1,77 @@
+# Every pull request, and every push to the two long-lived branches:
+# feature branch -> development (daily work) -> main (released code).
+# The changeset check has its own file.
+name: CI
+on:
+  push:
+    branches: [development, main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request replaces the run of the older one.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Types and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm typecheck
+      - run: pnpm lint
+
+  # A backend that compiles can still fail to start, so this one starts it on a real database.
+  build:
+    name: Build and start
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/app
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm build
+      - run: pnpm db:deploy
+      - name: The migrations match the schema
+        run: pnpm db:check
+      - name: The app starts and answers
+        run: |
+          pnpm start &
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused http://localhost:3000/api/health
+
+  # Work reaches main through development. The Version Packages pull request is the one exception.
+  source:
+    name: Comes from development
+    if: github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          case "$HEAD_REF" in
+            development | changeset-release/main) ;;
+            *)
+              echo "::error::Point this pull request at development, not main."
+              exit 1
+              ;;
+          esac

@@ -1,98 +1,106 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Backend Template
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+The starting point for every back-end project: a NestJS API on PostgreSQL that pairs with
+[ocean-frontend](https://github.com/amoree-code/ocean-frontend) and follows the same workflow. It is deliberately neutral:
+no authentication, roles, WebSocket or tests, because every project needs something different there.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+NestJS 12 · Prisma 7 + PostgreSQL · Zod · TypeScript (strict, ES modules) · Biome · Changesets
 
-## Description
+## Philosophy
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+1. **SOLID, without ceremony.** A feature is one flat folder, and each file has one job. The service depends on a repository contract, not on Prisma,
+   so changing the storage is one new class and one line in the module.
+2. **One schema per shape.** Zod checks the environment and every request, gives the types, and writes the API docs. Nothing is declared twice.
+3. **A feature owns its code.** It lives in one folder of `src/modules/`. Code moves to `shared/` only when two real features need it.
+4. **Add what you need, when you need it.** [AGENTS.md](AGENTS.md) says where auth, roles, queues and the rest go.
+5. **Closed by default.** No origin may call from a browser until it is listed, the API docs exist only in development, and a missing variable stops the start.
+6. **Verified, not assumed.** CI checks the types and the lint, and starts the app on a real database.
 
-## Project setup
+## Quick start
+
+Needs Node 22+, pnpm and Docker (or any PostgreSQL).
 
 ```bash
-$ npm install
+pnpm install
+cp .env.example .env
+pnpm db:up          # PostgreSQL in Docker
+pnpm db:migrate     # create the tables
+pnpm dev
 ```
 
-## Compile and run the project
+The API answers on `http://localhost:3000/api`, its docs on `http://localhost:3000/api/docs`.
 
-```bash
-# development
-$ npm run start
+| Command                                  | Purpose                                                              |
+| ---------------------------------------- | -------------------------------------------------------------------- |
+| `pnpm dev` · `pnpm build` · `pnpm start` | develop · production build · run the build                           |
+| `pnpm typecheck` · `pnpm lint`           | read-only checks (`pnpm lint:fix` writes)                            |
+| `pnpm db:up` · `pnpm db:down`            | start · stop the local database (its data stays)                     |
+| `pnpm db:migrate`                        | write and apply a migration after a change to `prisma/schema.prisma` |
+| `pnpm db:deploy`                         | apply the waiting migrations (production)                            |
+| `pnpm db:check`                          | fail when the database and the schema differ                         |
+| `pnpm db:studio`                         | browse the data                                                      |
+| `pnpm ci`                                | types, lint and build, in order                                      |
+| `pnpm changeset`                         | record a change (required on every pull request)                     |
 
-# watch mode
-$ npm run start:dev
+| Variable       | Meaning                                                                                            |
+| -------------- | -------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL` | required, a `postgresql://` URL                                                                    |
+| `NODE_ENV`     | `development` opens the API docs and prints readable logs; the default is `production` (JSON logs) |
+| `PORT`         | default `3000`                                                                                     |
+| `CORS_ORIGINS` | comma-separated origins a browser may call from; none by default                                   |
 
-# production mode
-$ npm run start:prod
+## How a request travels
+
+```mermaid
+flowchart LR
+  C[example.controller.ts<br/>HTTP, zod shapes] --> S[example.service.ts<br/>the rules]
+  S --> R[example.repository.ts<br/>the contract]
+  P[example.prisma.repository.ts<br/>the queries] -.->|implements| R
+  P --> D[(PostgreSQL)]
 ```
 
-## Run tests
+## Connect the frontend template
 
-```bash
-# unit tests
-$ npm run test
+In its `.env`, keep `VITE_API_URL=http://localhost:5173/api` and set `VITE_API_PROXY_TARGET=http://localhost:3000`.
+Then swap the bodies of its `example` services for the axios calls written in their comments. The paths, the list envelope and the error statuses already match:
 
-# e2e tests
-$ npm run test:e2e
+| Endpoint                                    | Answers                                            |
+| ------------------------------------------- | -------------------------------------------------- |
+| `GET /api/example?page&perPage&name&status` | `{ items, page, perPage, totalPages, totalItems }` |
+| `POST /api/example` `{ name }`              | 201 and the new item                               |
+| `PUT /api/example/:id` `{ name }`           | the changed item                                   |
+| `DELETE /api/example/:id`                   | 204                                                |
+| `GET /api/health`                           | 200, or 503 when the database is not reachable     |
 
-# test coverage
-$ npm run test:cov
+An error is always `{ statusCode, message, error }` (an unexpected one has no `error`, and its cause is only in the log).
+
+## Start a new project from this template
+
+1. Create the repository, then its `development` branch: all work starts there.
+2. Rename `name` in `package.json`, set `version` to `0.1.0`, and reset `CHANGELOG.md`.
+3. Build the first feature by copying the shape of `src/modules/example/`, and add its module to `src/app.module.ts`.
+4. Remove the example: delete `src/modules/example/`, its import and name in `src/app.module.ts`, and `Example` and `ExampleStatus` in `prisma/schema.prisma`.
+   In a project with no migration of its own yet, delete `prisma/migrations/20261225220734_init/` too; otherwise `pnpm db:migrate` writes the one that drops the table.
+
+## Changes and releases
+
+Every pull request includes a changeset: run `pnpm changeset`, or `pnpm changeset --empty` when nothing user-facing changed.
+
+```mermaid
+flowchart LR
+  F["feature branch<br/>+ changeset"] -->|pull request, CI| D[development]
+  D -->|pull request, CI| M[main]
+  M -->|changesets waiting| V["Version Packages<br/>pull request"]
+  V -->|merge| R["tag + GitHub release"]
+  R -.->|merged back| D
 ```
 
-## Deployment
+| Workflow              | Runs on                                                | Does                                                                                                  |
+| --------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `ci.yml`              | every pull request, pushes to `development` and `main` | types, lint, build, migrations, a real start; a pull request into `main` must come from `development` |
+| `changeset-check.yml` | every pull request                                     | fails without a changeset                                                                             |
+| `release.yml`         | pushes to `main`                                       | Version Packages, then the tag, the GitHub release and the merge back                                 |
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+GitHub does not start the checks of the Version Packages pull request by itself: open it and choose **Approve workflows to run**.
+Hosting is the project's choice; its deploy job goes in `release.yml` after `release`, and runs `pnpm db:deploy` before the new version starts.
+One-time setup per repository: Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests".

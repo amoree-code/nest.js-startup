@@ -39,7 +39,7 @@ The API answers on `http://localhost:3000/api`, its docs on `http://localhost:30
 | `pnpm db:deploy`                         | apply the waiting migrations (production)                            |
 | `pnpm db:check`                          | fail when the database and the schema differ                         |
 | `pnpm db:studio`                         | browse the data                                                      |
-| `pnpm ci`                                | types, lint and build, in order                                      |
+| `pnpm run ci`                                | types, lint and build, in order                                      |
 | `pnpm changeset`                         | record a change (required on every pull request)                     |
 
 | Variable       | Meaning                                                                                            |

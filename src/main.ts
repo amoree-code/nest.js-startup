@@ -1,8 +1,26 @@
+import { ConsoleLogger, StandardSchemaValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import helmet from 'helmet';
+import { AppModule } from './app.module.js';
+import { env } from './env.js';
 
-async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-  await app.listen(process.env.PORT ?? 3000);
+const isProduction = env.NODE_ENV === 'production';
+
+const app = await NestFactory.create(AppModule, {
+  logger: new ConsoleLogger({ json: isProduction }),
+});
+
+app.setGlobalPrefix('api');
+app.use(helmet());
+app.enableCors({ origin: env.CORS_ORIGINS });
+// Checks every @Body, @Query and @Param against the zod schema given to it.
+app.useGlobalPipes(new StandardSchemaValidationPipe());
+app.enableShutdownHooks();
+
+if (!isProduction) {
+  const config = new DocumentBuilder().setTitle('API').build();
+  SwaggerModule.setup('api/docs', app, () => SwaggerModule.createDocument(app, config));
 }
-bootstrap();
+
+await app.listen(env.PORT);

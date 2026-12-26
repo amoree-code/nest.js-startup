@@ -1,0 +1,20 @@
+name: Changeset
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  changeset:
+    # The Version Packages PR consumes the changesets, so it has none of its own.
+    if: github.head_ref != 'changeset-release/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      # Fails when the PR has no changeset; use `pnpm changeset --empty` for non user-facing PRs.
+      - run: pnpm exec changeset status --since=origin/${{ github.base_ref }}

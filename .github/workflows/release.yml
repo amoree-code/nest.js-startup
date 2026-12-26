@@ -16,6 +16,8 @@ permissions:
 jobs:
   version:
     name: Version Packages
+    # Not on the push that creates main: a project just made from this template would publish the template's version as its own.
+    if: ${{ !github.event.created }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

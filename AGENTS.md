@@ -17,6 +17,12 @@ Stack: NestJS 12 (Express), Prisma 7 + PostgreSQL, zod 4, TypeScript 6 strict wi
 7. **Report.** List what you verified and what you assumed, separately, including the checks you did not run.
 8. **Hand off.** Open a pull request, into `development`, only when asked. Never push, merge, force-push or rewrite history without explicit approval.
 
+## Starting a new project from this template
+
+When asked to start a project, follow "Start a new project from this template" in README.md, commands first:
+create the copy and its `development` branch, rename the package, set the version to `0.0.0`, delete `CHANGELOG.md`, and settle the license.
+Copy the shape of `src/modules/example/` for the first feature, then remove the example. A project changes features, not structure.
+
 ## Folder structure (do not deviate)
 
 ```text

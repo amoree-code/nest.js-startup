@@ -1,7 +1,7 @@
 # Backend Template
 
 The starting point for every back-end project: a NestJS API on PostgreSQL that pairs with
-[ocean-frontend](https://github.com/amoree-code/ocean-frontend) and follows the same workflow. It is deliberately neutral:
+[ocean-FRONTEND](https://github.com/amoree-code/ocean-FRONTEND) and follows the same workflow. It is deliberately neutral:
 no authentication, roles, WebSocket or tests, because every project needs something different there.
 
 NestJS 12 · Prisma 7 + PostgreSQL · Zod · TypeScript (strict, ES modules) · Biome · Changesets
@@ -76,11 +76,38 @@ An error is always `{ statusCode, message, error }` (an unexpected one has no `e
 
 ## Start a new project from this template
 
-1. Create the repository, then its `development` branch: all work starts there.
-2. Rename `name` in `package.json`, set `version` to `0.1.0`, and reset `CHANGELOG.md`.
-3. Build the first feature by copying the shape of `src/modules/example/`, and add its module to `src/app.module.ts`.
-4. Remove the example: delete `src/modules/example/`, its import and name in `src/app.module.ts`, and `Example` and `ExampleStatus` in `prisma/schema.prisma`.
+Every project starts as its own repository, made from this one. With the [GitHub CLI](https://cli.github.com), change the first line and run the rest as it is:
+
+```bash
+NAME=my-app-backend
+gh repo create "$NAME" --private --template amoree-code/ocean-BACKEND --clone
+cd "$NAME"
+git switch -c development                    # all work starts here; a copy has only main
+npm pkg set name="$NAME" version=0.0.0       # the first release will be 0.1.0
+rm CHANGELOG.md                              # Changesets writes the project's own
+cp .env.example .env
+pnpm install
+```
+
+Without the CLI, choose **Use this template** on GitHub and clone the copy.
+
+Then, once per project:
+
+1. **Features.** Build the first one by copying the shape of `src/modules/example/`, and add its module to `src/app.module.ts`.
+2. **Example.** To remove it, delete `src/modules/example/`, its import and name in `src/app.module.ts`, and `Example` and `ExampleStatus` in `prisma/schema.prisma`.
    In a project with no migration of its own yet, delete `prisma/migrations/20261225220734_init/` too; otherwise `pnpm db:migrate` writes the one that drops the table.
+3. **Database.** `pnpm db:up`, then `pnpm db:migrate`. Every project uses port 5432, so stop the other project's database first (`pnpm db:down` there).
+4. **Frontend.** Its template is [ocean-FRONTEND](https://github.com/amoree-code/ocean-FRONTEND): see "Connect the frontend template".
+5. **License.** The copy carries this template's MIT license. For a project that is not open source, delete `LICENSE` and run `npm pkg delete license`.
+6. **First changeset.** Run `pnpm changeset`, choose **minor**, and describe the first version. Then commit and `git push -u origin development`.
+7. **GitHub settings,** which a copy does not inherit. Allow the `Release` workflow to open its pull request (or Settings → Actions → General):
+
+   ```bash
+   gh api -X PUT "repos/{owner}/{repo}/actions/permissions/workflow" \
+     -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true
+   ```
+
+   In a public repository, also turn on secret scanning and push protection (Settings → Advanced Security).
 
 ## Changes and releases
 
@@ -103,4 +130,8 @@ flowchart LR
 
 GitHub does not start the checks of the Version Packages pull request by itself: open it and choose **Approve workflows to run**.
 Hosting is the project's choice; its deploy job goes in `release.yml` after `release`, and runs `pnpm db:deploy` before the new version starts.
-One-time setup per repository: Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests".
+The workflow needs one GitHub setting: "Start a new project from this template", step 7.
+
+## License
+
+[MIT](LICENSE) © Ameer Abdulkareem Jabbar Lami
